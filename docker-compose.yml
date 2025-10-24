@@ -1,47 +1,40 @@
 version: '3.8'
 
-networks:
-  analyzer_net:
-    driver: bridge
-
 services:
-
-  code-analyzer:
-    build: ./code-analyzer
-    container_name: code_analyzer
+  # The user-facing service
+  api-gateway:
+    build:
+      context: ./gateway
+    container_name: api_gateway
+    # Expose the port to the host machine for user interaction
     ports:
       - "5000:5000"
-    networks:
-      - analyzer_net
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    # Wait for the other services to be healthy before starting (good practice)
     depends_on:
-      recurrence-solver:
-        condition: service_healthy 
-
-  recurrence-solver:
-    build: ./recurrence-solver
-    container_name: recurrence_solver
+      - complexity-engine
     networks:
-      - analyzer_net
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      - analyzer-net
+    restart: always
 
-  result-presenter:
-    build: ./result-presenter
-    container_name: result_presenter
-    ports:
-      - "5002:5002"
+  # The core analysis logic service
+  complexity-engine:
+    build:
+      context: ./engine
+    container_name: complexity_engine
     networks:
-      - analyzer_net
-    depends_on:
-      code-analyzer:
-        condition: service_healthy
-      recurrence-solver:
-        condition: service_healthy
+      - analyzer-net
+    restart: always
+
+  # The result formatting service
+  presentation-service:
+    build:
+      context: ./presentation
+    container_name: presentation_service
+    networks:
+      - analyzer-net
+    restart: always
+
+# Define the custom network for internal communication (FR 1)
+networks:
+  analyzer-net:
+    driver: bridge
