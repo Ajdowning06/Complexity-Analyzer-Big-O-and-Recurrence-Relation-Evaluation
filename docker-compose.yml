@@ -1,0 +1,47 @@
+version: '3.8'
+
+networks:
+  analyzer_net:
+    driver: bridge
+
+services:
+
+  code-analyzer:
+    build: ./code-analyzer
+    container_name: code_analyzer
+    ports:
+      - "5000:5000"
+    networks:
+      - analyzer_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      recurrence-solver:
+        condition: service_healthy 
+
+  recurrence-solver:
+    build: ./recurrence-solver
+    container_name: recurrence_solver
+    networks:
+      - analyzer_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  result-presenter:
+    build: ./result-presenter
+    container_name: result_presenter
+    ports:
+      - "5002:5002"
+    networks:
+      - analyzer_net
+    depends_on:
+      code-analyzer:
+        condition: service_healthy
+      recurrence-solver:
+        condition: service_healthy
